@@ -361,6 +361,18 @@ body {
   }
 }
 
+@keyframes typing-dot-drift {
+  from {
+    translate: var(--typing-dot-width) 0;
+    animation-timing-function: cubic-bezier(0.3, 0.38, 0.7, 0.93);
+  }
+  /* The dot passes through the visible area in the first third of the cycle. */
+  33.333%,
+  to {
+    translate: -4px var(--typing-dot-offset-y);
+  }
+}
+
 /* The user's own message bubbles: one gradient the height of the message
    list, lighter at the top, that each bubble shows the part of where it
    is (MessageList sets --view-h and --bubble-y). */

@@ -15,6 +15,7 @@ import type {
   ZulipEvent,
 } from '@/zulip/types'
 import {
+  convKeyOfMessage,
   dmConvKey,
   dmKey,
   dmParticipants,
@@ -27,6 +28,8 @@ import {
 } from './narrow'
 import { isDraft, original, type Draft } from 'immer'
 import { emptySession, type Session } from './store'
+
+const TYPING_PAUSE_MS = 6000
 
 /** Builds a fresh session from a /register snapshot. Cached narrows are dropped. */
 export function sessionFromSnapshot(snap: RegisterResponse, featureLevel: number): Session {
@@ -120,8 +123,8 @@ export function mergePresence(s: Session, presences: Record<string, PresenceTime
 export function pruneTyping(s: Session, now: number): boolean {
   let changed = false
   for (const [conv, byUser] of Object.entries(s.typing)) {
-    for (const [id, expires] of Object.entries(byUser)) {
-      if (expires > now) continue
+    for (const [id, typing] of Object.entries(byUser)) {
+      if (typing.expiresAt > now) continue
       delete byUser[Number(id)]
       changed = true
     }
@@ -258,6 +261,12 @@ export function applyEvent(s: Session, e: ZulipEvent): { realmName?: string } {
       const m = { ...(e.message as Message), flags: (e.flags as string[]) ?? [] }
       m.reactions ??= []
       insertMessage(s, m)
+      const typingKey = convKeyOfMessage(m, s.userId)
+      const byUser = s.typing[typingKey]
+      if (byUser?.[m.sender_id]) {
+        delete byUser[m.sender_id]
+        if (Object.keys(byUser).length === 0) delete s.typing[typingKey]
+      }
       const unread = !m.flags.includes('read')
       if (unread && isMention(m) && !s.unreadMentions.includes(m.id)) s.unreadMentions.push(m.id)
       if (m.type === 'stream' && m.stream_id !== undefined) {
@@ -525,10 +534,22 @@ export function applyEvent(s: Session, e: ZulipEvent): { realmName?: string } {
         const ids = ((e.recipients ?? []) as { user_id: number }[]).map((r) => r.user_id).filter((id) => id !== s.userId)
         conv = dmConvKey(ids)
       }
-      const byUser = (s.typing[conv] ??= {})
-      if (e.op === 'start') byUser[sender] = Date.now() + s.timing.typingExpiryMs
-      else delete byUser[sender]
-      if (Object.keys(byUser).length === 0) delete s.typing[conv]
+      const now = Date.now()
+      if (e.op === 'start') {
+        const byUser = (s.typing[conv] ??= {})
+        const typing = byUser[sender]
+        byUser[sender] = {
+          startedAt: typing && typing.expiresAt > now ? typing.startedAt : now,
+          expiresAt: now + s.timing.typingExpiryMs,
+          paused: false,
+        }
+      } else if (e.op === 'stop') {
+        const typing = s.typing[conv]?.[sender]
+        if (typing && !typing.paused && typing.expiresAt > now) {
+          typing.expiresAt = now + TYPING_PAUSE_MS
+          typing.paused = true
+        }
+      }
       break
     }
 

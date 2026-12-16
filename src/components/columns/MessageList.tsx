@@ -201,8 +201,8 @@ export function MessageList(props: Props) {
   }, [items, selfId])
 
   // A stuck column follows the bottom when the content grows (images,
-  // embeds, reactions) and when the viewport shrinks (a taller composer, the
-  // typing line). Image loads re-pin too, as they can finish between frames.
+  // embeds, reactions) and when the viewport shrinks (a taller composer).
+  // Image loads re-pin too, as they can finish between frames.
   useEffect(() => {
     const el = scrollRef.current
     const content = contentRef.current

@@ -216,7 +216,7 @@ function startTimers(accountId: string, client: ZulipClient): () => void {
     const session = useApp.getState().sessions[accountId]
     if (!session || Object.keys(session.typing).length === 0) return
     const now = Date.now()
-    const expired = Object.values(session.typing).some((byUser) => Object.values(byUser).some((t) => t <= now))
+    const expired = Object.values(session.typing).some((byUser) => Object.values(byUser).some((t) => t.expiresAt <= now))
     if (expired) setApp((s) => void (s.sessions[accountId] && pruneTyping(s.sessions[accountId], now)))
   }, TYPING_PRUNE_MS)
 

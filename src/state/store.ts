@@ -147,8 +147,8 @@ export type Session = {
   subscribers: Record<number, number[]>
   /** The user's notification settings. */
   settings: NotificationSettings
-  /** Users typing, by conversation key, then by user id: when the indicator expires (ms). */
-  typing: Record<string, Record<number, number>>
+  /** Typing indicators by conversation and user. Times are in ms. */
+  typing: Record<string, Record<number, { startedAt: number; expiresAt: number; paused: boolean }>>
   /** Server timing rules for presence and typing. */
   timing: {
     presencePingSeconds: number

@@ -4,7 +4,7 @@ import { topicPolicy, useApp, type Session } from '@/state/store'
 /** True when someone other than the user types in the conversation. */
 function typingIn(session: Session | undefined, convKey: string): boolean {
   const byUser = session?.typing[convKey]
-  return !!byUser && Object.keys(byUser).length > 0
+  return !!byUser && Object.values(byUser).some((typing) => !typing.paused)
 }
 
 /** True when someone types in the conversation (a topic or DM conversation key, see narrow.ts). */
