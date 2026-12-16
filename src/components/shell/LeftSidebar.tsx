@@ -36,9 +36,9 @@ import { clientFor, ensureMessages, ensureTopics, openDm, revealColumn, selectVi
 import { computeStrip, viewEntries } from '@/state/strip'
 import { dmKey } from '@/state/narrow'
 import {
+  FIXED_VIEWS,
   dmTitle,
   dmUnread,
-  emptyPrefs,
   setApp,
   streamUnread,
   streamView,
@@ -50,7 +50,7 @@ import {
   type Session,
   type ViewKey,
 } from '@/state/store'
-import { FIXED_VIEWS, viewMeta } from '@/lib/view-meta'
+import { viewMeta } from '@/lib/view-meta'
 import { channelGroups } from '@/state/subscriptions'
 import type { Subscription } from '@/zulip/types'
 import { TypingDots } from '@/components/TypingDots'
@@ -262,7 +262,7 @@ function BrowseChannels({ accountId, count }: { accountId: string; count: number
   )
 }
 
-/** Inbox, Recent conversations, Mentions and Starred, with their counts. */
+/** Fixed views and their counts. */
 function FixedViews(props: { accountId: string; session: Session; activeView: ViewKey | null }) {
   const { session } = props
   const counts: Partial<Record<ViewKey, number>> = {
@@ -511,8 +511,6 @@ function ChannelRow(props: {
   )
 }
 
-const NO_PREFS = emptyPrefs()
-
 /** A sidebar row with unread messages: a gold tint. The selected row keeps its own color. */
 const UNREAD_ROW = 'bg-unread text-attention-strong hover:bg-unread-hover'
 /** A channel that is not selected and its unread topics: one gold block, as the selected channel has one gray block. */
@@ -529,7 +527,7 @@ const TOPIC_BATCH = 100
 function ChannelTopics({ accountId, streamId }: { accountId: string; streamId: number }) {
   const view = streamView(streamId)
   const session = useApp((s) => s.sessions[accountId])
-  const prefs = useApp((s) => s.columnPrefs[accountId]?.[view] ?? NO_PREFS)
+  const prefs = useApp((s) => s.columnPrefs[accountId])
   const focusedKey = useApp((s) => s.focusedColumn[accountId])
   const [showAll, setShowAll] = useState(false)
   const [limit, setLimit] = useState(TOPIC_BATCH)

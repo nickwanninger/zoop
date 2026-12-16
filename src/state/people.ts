@@ -1,13 +1,13 @@
 import { narrowKey } from './narrow'
 import { viewEntries } from './strip'
-import { presenceOf, viewStreamId, type ColumnPrefs, type PresenceState, type Session, type ViewKey } from './store'
+import { presenceOf, viewStreamId, type PresenceState, type Session, type ViewKey, type ViewPrefs } from './store'
 
 export type PeopleGroup = { id: 'conversation' | 'channel' | 'others'; title: string; userIds: number[] }
 
 const PRESENCE_RANK: Record<PresenceState, number> = { active: 0, idle: 1, offline: 2 }
 
 /** The people of a conversation: DM participants, or the senders of its loaded messages. */
-function conversationPeople(session: Session, view: ViewKey, prefs: ColumnPrefs, columnKey: string | null): number[] {
+function conversationPeople(session: Session, view: ViewKey, prefs: ViewPrefs | undefined, columnKey: string | null): number[] {
   if (!columnKey) return []
   const entry = viewEntries(session, view, prefs).find((e) => e.key === columnKey)
   if (!entry) return []
@@ -27,7 +27,7 @@ function conversationPeople(session: Session, view: ViewKey, prefs: ColumnPrefs,
 export function peopleGroups(
   session: Session,
   view: ViewKey,
-  prefs: ColumnPrefs,
+  prefs: ViewPrefs | undefined,
   focusedColumn: string | null,
 ): PeopleGroup[] {
   const order = nameOrder(session.users)

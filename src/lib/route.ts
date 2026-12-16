@@ -4,12 +4,12 @@ import { revealWhenShown } from './column-focus'
 /**
  * The place in the app, kept in the URL hash, so that a reload opens the same
  * view and column: `#/<realm host>/<view>[/<column key>]`. The view is
- * `channel/<id>`, `search/<query>`, `dm`, `inbox`, `recent`, `mentions` or
- * `starred`. Each part is percent-encoded.
+ * `channel/<id>`, `search/<query>`, or a name in NAMED_VIEWS.
+ * Each part is percent-encoded.
  */
 export type Route = { host: string; view: ViewKey; column: string | null }
 
-const NAMED_VIEWS = new Set(['dm', 'inbox', 'recent', 'mentions', 'starred'])
+const NAMED_VIEWS = new Set(['dm', 'inbox', 'pinned-topics', 'recent', 'mentions', 'starred'])
 
 export function formatRoute(route: Route): string {
   const streamId = viewStreamId(route.view)

@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react'
 import { computeStrip, type StripEntry } from '@/state/strip'
-import { emptyPrefs, useApp, type ViewKey } from '@/state/store'
-
-const NO_PREFS = emptyPrefs()
+import { useApp, type ViewKey } from '@/state/store'
 
 type Snapshot = { view: ViewKey; keys: string[] }
 
@@ -22,7 +20,7 @@ export function useStrip(
   keep?: ReadonlySet<string>,
 ): StripEntry[] {
   const session = useApp((s) => s.sessions[accountId])
-  const prefs = useApp((s) => s.columnPrefs[accountId]?.[view] ?? NO_PREFS)
+  const prefs = useApp((s) => s.columnPrefs[accountId])
   const computed = useMemo(() => computeStrip(session, view, prefs, keep), [session, view, prefs, keep])
 
   // Take the snapshot during render, when the frozen state changes.

@@ -3,8 +3,8 @@ import { clientFor } from './actions'
 import type { EmojiEntry } from './emoji'
 import { optimistic, readFlagEvent } from './optimistic'
 import { canDeleteMessage } from './permissions'
-import { dmParticipants, narrowKey, topicKey, type NarrowSpec } from './narrow'
-import { setApp, streamView, useApp, type ColumnPrefs, type Quote } from './store'
+import { dmParticipants, narrowKey, topicConvKey, topicKey, type NarrowSpec } from './narrow'
+import { emptyPrefs, isCrossView, setApp, streamView, useApp, type Quote, type ViewKey } from './store'
 
 /** Zulip marks resolved topics with this prefix. */
 export const RESOLVED_PREFIX = '✔ '
@@ -164,32 +164,53 @@ export function messageLink(accountId: string, m: Message): string {
 
 /** The newest message id of a topic, needed to address the topic in the API. */
 function topicAnchor(accountId: string, streamId: number, topic: string): number {
-  const t = useApp
-    .getState()
-    .sessions[accountId]?.topics[streamId]?.list.find((x) => topicKey(x.name) === topicKey(topic))
-  if (!t) throw new Error('Topic is not loaded')
-  return t.maxId
+  const session = useApp.getState().sessions[accountId]
+  const listed = session?.topics[streamId]?.list.find((x) => topicKey(x.name) === topicKey(topic))
+  const loaded = session?.narrows[narrowKey({ kind: 'stream', streamId, topic })]?.ids.at(-1)
+  const anchor = Math.max(listed?.maxId ?? 0, loaded ?? 0)
+  if (!anchor) throw new Error('Topic is not loaded')
+  return anchor
 }
 
-/** Moves a column's saved arrangement from one key to another, or drops it. */
-function renamePrefs(accountId: string, streamId: number, from: string, to: string | null) {
+/** Updates column keys after a topic changes its name or channel. */
+function renamePrefs(accountId: string, streamId: number, from: string, targetId: number, to: string) {
   setApp((s) => {
-    const prefs: ColumnPrefs | undefined = s.columnPrefs[accountId]?.[streamView(streamId)]
-    if (prefs) {
+    const channel = streamView(streamId)
+    const byView = s.columnPrefs[accountId]
+    const moved = targetId !== streamId
+    const convFrom = topicConvKey(streamId, from)
+    const convTo = topicConvKey(targetId, to)
+
+    if (moved && byView?.[channel]?.pinned.includes(from)) {
+      const target = (byView[streamView(targetId)] ??= emptyPrefs())
+      if (!target.pinned.includes(to)) target.pinned.push(to)
+      target.hidden = target.hidden.filter((key) => key !== to)
+      target.pulled = target.pulled.filter((key) => key !== to)
+    }
+
+    for (const [view, prefs] of Object.entries(byView ?? {})) {
+      if (!prefs || (view !== channel && !isCrossView(view as ViewKey))) continue
+      const oldKey = view === channel ? from : convFrom
+      const newKey = view === channel ? (moved ? null : to) : convTo
+      if (oldKey === newKey) continue
       for (const list of [prefs.pinned, prefs.hidden, prefs.pulled, prefs.collapsed]) {
-        const i = list.indexOf(from)
+        const i = list.indexOf(oldKey)
         if (i < 0) continue
-        if (to === null) list.splice(i, 1)
-        else list[i] = to
+        if (newKey === null || list.includes(newKey)) list.splice(i, 1)
+        else list[i] = newKey
       }
     }
-    if (s.focusedColumn[accountId] === from) s.focusedColumn[accountId] = to
+
+    const activeView = s.activeView[accountId]
+    const focused = s.focusedColumn[accountId]
+    if (activeView === channel && focused === from) s.focusedColumn[accountId] = moved ? null : to
+    if (activeView && isCrossView(activeView) && focused === convFrom) s.focusedColumn[accountId] = convTo
   })
 }
 
 export async function renameTopic(accountId: string, streamId: number, topic: string, newTopic: string): Promise<void> {
   await client(accountId).moveMessages(topicAnchor(accountId, streamId, topic), { topic: newTopic }, 'change_all')
-  renamePrefs(accountId, streamId, topicKey(topic), topicKey(newTopic))
+  renamePrefs(accountId, streamId, topicKey(topic), streamId, topicKey(newTopic))
 }
 
 export async function moveTopic(
@@ -200,7 +221,7 @@ export async function moveTopic(
 ): Promise<void> {
   const target = { streamId: to.streamId === streamId ? undefined : to.streamId, topic: to.topic }
   await client(accountId).moveMessages(topicAnchor(accountId, streamId, topic), target, 'change_all')
-  renamePrefs(accountId, streamId, topicKey(topic), to.streamId === streamId ? topicKey(to.topic) : null)
+  renamePrefs(accountId, streamId, topicKey(topic), to.streamId, topicKey(to.topic))
 }
 
 /**

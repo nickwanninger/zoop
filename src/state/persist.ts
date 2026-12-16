@@ -1,6 +1,6 @@
 import type { Chord, CommandId, KeybindProfile } from '@/lib/keybinds'
 import { platform } from '@/platform'
-import { emptyPrefs, streamView, useApp, type Account, type ColumnPrefs, type Draft, type MessageDensity, type SoundSetting, type ThemeSetting, type ViewKey } from './store'
+import { emptyPrefs, streamView, useApp, type Account, type Draft, type MessageDensity, type SoundSetting, type ThemeSetting, type ViewKey, type ViewPrefs } from './store'
 
 /** The part of AppState that survives a restart. API keys are not here. */
 type Persisted = {
@@ -8,7 +8,7 @@ type Persisted = {
   accounts: Account[]
   activeAccountId: string | null
   activeView: Record<string, ViewKey | null>
-  columnPrefs: Record<string, Partial<Record<ViewKey, ColumnPrefs>>>
+  columnPrefs: Record<string, ViewPrefs>
   collapsedSections: Record<string, string[]>
   leftSidebarOpen: boolean
   rightSidebarOpen: boolean

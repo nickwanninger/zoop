@@ -17,6 +17,7 @@ import type { StripEntry } from '@/state/strip'
 import { effectiveLayout, setApp, useApp, viewStreamId, type Account, type ViewKey } from '@/state/store'
 import { DRAFT_KEY, DraftColumn } from './DraftColumn'
 import { COLUMN_WIDTH, StripColumn } from './StripColumn'
+import { TopicSwitcher } from './TopicSwitcher'
 
 /**
  * The header in the mobile layout: it reaches under the status bar, and is
@@ -34,6 +35,8 @@ export function Strip({ account }: { account: Account }) {
   const mobile = useIsMobile()
   const view = useApp((s) => s.activeView[account.id] ?? null)
   const session = useApp((s) => s.sessions[account.id])
+  const layout = useApp((s) => effectiveLayout(s, account.id))
+  const focusedKey = useApp((s) => s.focusedColumn[account.id])
   const streamId = viewStreamId(view)
   const sub = streamId == null ? undefined : session?.subscriptions[streamId]
 
@@ -71,6 +74,9 @@ export function Strip({ account }: { account: Account }) {
         <ColumnCount accountId={account.id} view={view} />
         {/* The mobile layout is always the focus layout. */}
         {view !== 'dm' && !mobile && <LayoutSwitch className="ml-auto" />}
+        {view === 'pinned-topics' && layout === 'columns' && (
+          <TopicSwitcher accountId={account.id} current={focusedKey} title="Find a topic" className="m-0" />
+        )}
         {canCompose && (
           // Same height and surface as the layout switch beside it.
           <button
@@ -156,6 +162,7 @@ function Columns(props: { account: Account; view: ViewKey; streamName?: string }
   const focusedKey = useApp((s) => s.focusedColumn[account.id])
   const draftOpen = useApp((s) => s.draftOpen[account.id] ?? false)
   const layout = useApp((s) => effectiveLayout(s, account.id))
+  const hasHiddenTopics = useApp((s) => view === 'pinned-topics' && !!s.columnPrefs[account.id]?.[view]?.hidden.length)
 
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null)
   const [pointerInside, setPointerInside] = useState(false)
@@ -222,7 +229,11 @@ function Columns(props: { account: Account; view: ViewKey; streamName?: string }
             </SortableContext>
           </DndContext>
         ) : (
-          <div className="flex flex-1 items-center justify-center text-muted-foreground">{emptyText(view)}</div>
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
+            {hasHiddenTopics ? (
+              <TopicSwitcher accountId={account.id} title="Find a topic" />
+            ) : emptyText(view)}
+          </div>
         )}
       </div>
     )
@@ -299,6 +310,7 @@ function applyDrop(accountId: string, entries: StripEntry[], activeKey: string, 
 
 function emptyText(view: ViewKey): string {
   if (view === 'inbox') return 'You have no unread messages.'
+  if (view === 'pinned-topics') return 'No pinned topics to show.'
   if (view === 'recent') return 'No recent conversations.'
   if (view === 'dm') return 'No conversations yet.'
   return 'No topics in this channel yet.'

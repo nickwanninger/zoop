@@ -9,7 +9,6 @@ import { cn } from '@/lib/utils'
 import { ensureSubscribers, openDm } from '@/state/actions'
 import { peopleGroups, type PeopleGroup } from '@/state/people'
 import {
-  emptyPrefs,
   useApp,
   viewStreamId,
   type Account,
@@ -18,8 +17,6 @@ import {
 } from '@/state/store'
 import { UserAvatar } from './Identity'
 import { PresenceDot, StatusEmoji } from './Presence'
-
-const NO_PREFS = emptyPrefs()
 
 /** The people of the conversation, the channel and the organization. */
 export function RightSidebar({ account, className }: { account: Account; className?: string }) {
@@ -47,7 +44,7 @@ type Row = { kind: 'heading'; group: PeopleGroup; collapsed: boolean } | { kind:
 
 function PeoplePanel(props: { account: Account; session: Session; view: ViewKey }) {
   const { account, session, view } = props
-  const prefs = useApp((s) => s.columnPrefs[account.id]?.[view] ?? NO_PREFS)
+  const prefs = useApp((s) => s.columnPrefs[account.id])
   const focusedKey = useApp((s) => s.focusedColumn[account.id] ?? null)
   const [filter, setFilter] = useState('')
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())

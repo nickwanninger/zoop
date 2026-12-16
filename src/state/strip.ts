@@ -10,6 +10,8 @@ import {
 } from './narrow'
 import {
   dmTitle,
+  emptyPrefs,
+  isCrossView,
   isFeedView,
   topicName,
   topicPolicy,
@@ -17,6 +19,7 @@ import {
   type ColumnPrefs,
   type Session,
   type ViewKey,
+  type ViewPrefs,
 } from './store'
 
 /** Number of recent columns that show without user action. */
@@ -40,6 +43,7 @@ export type StripEntry = {
 }
 
 const FEED_TITLES: Record<string, string> = { mentions: 'Mentions', starred: 'Starred messages' }
+const NO_PREFS = emptyPrefs()
 
 const isMuted = (session: Session | undefined, streamId: number, key: string) =>
   !!session?.subscriptions[streamId]?.is_muted || topicPolicy(session, streamId, key) === 1
@@ -107,8 +111,43 @@ function recentEntries(session: Session | undefined, prefs: ColumnPrefs): StripE
     .sort((a, b) => b.maxId - a.maxId)
 }
 
-/** Every column candidate of a view, most recent first. */
-export function viewEntries(session: Session | undefined, view: ViewKey, prefs: ColumnPrefs): StripEntry[] {
+/** The key of a pinned topic in its source view, or null if the view cannot pin it. */
+export function topicPinKey(view: ViewKey, streamId: number, key: string): string | null {
+  const channel = viewStreamId(view)
+  if (channel !== null) return channel === streamId ? key : null
+  return view !== 'pinned-topics' && isCrossView(view) ? topicConvKey(streamId, key) : null
+}
+
+/** Topics with a pin in any source view, in the saved order. */
+function pinnedTopicEntries(session: Session | undefined, byView: ViewPrefs, prefs: ColumnPrefs): StripEntry[] {
+  if (!session) return []
+  const keys = new Set<string>()
+  for (const [view, source] of Object.entries(byView)) {
+    const sourceView = view as ViewKey
+    if (sourceView === 'pinned-topics') continue
+    const channel = viewStreamId(sourceView)
+    if (channel === null && !isCrossView(sourceView)) continue
+    for (const key of source?.pinned ?? []) {
+      const topic = channel === null ? parseConvKey(key) : { streamId: channel, topicKey: key }
+      if (!topic || !('streamId' in topic)) continue
+      if (session.subscriptions[topic.streamId] || session.otherStreams[topic.streamId]) {
+        keys.add(topicConvKey(topic.streamId, topic.topicKey))
+      }
+    }
+  }
+
+  const ordered = [...prefs.pinned.filter((key) => keys.delete(key)), ...keys]
+  return ordered.flatMap((key) => {
+    const entry = conversationEntry(session, key, prefs)
+    return entry ? [{ ...entry, pinned: true }] : []
+  })
+}
+
+/** Every column candidate of a view. */
+export function viewEntries(session: Session | undefined, view: ViewKey, byView: ViewPrefs = {}): StripEntry[] {
+  const prefs = byView[view] ?? NO_PREFS
+  if (view === 'pinned-topics') return pinnedTopicEntries(session, byView, prefs)
+
   const pinned = new Set(prefs.pinned)
   const collapsed = new Set(prefs.collapsed)
   const streamId = viewStreamId(view)
@@ -178,10 +217,15 @@ export function viewEntries(session: Session | undefined, view: ViewKey, prefs: 
 export function computeStrip(
   session: Session | undefined,
   view: ViewKey,
-  prefs: ColumnPrefs,
+  byView: ViewPrefs | undefined,
   keep: ReadonlySet<string> = new Set(),
 ): StripEntry[] {
-  const entries = viewEntries(session, view, prefs)
+  const entries = viewEntries(session, view, byView)
+  const prefs = byView?.[view] ?? NO_PREFS
+  if (view === 'pinned-topics') {
+    const hidden = new Set(prefs.hidden)
+    return entries.filter((entry) => !hidden.has(entry.key))
+  }
   if (isFeedView(view)) {
     const [feed, ...rest] = entries
     const hidden = new Set(prefs.hidden)

@@ -1,5 +1,5 @@
 import type { ChannelFolder, Subscription } from '@/zulip/types'
-import { streamView, type Session, type ViewKey } from './store'
+import { FIXED_VIEWS, streamView, type Session, type ViewKey } from './store'
 
 export type ChannelGroup = { id: string; title: string; subs: Subscription[] }
 
@@ -37,7 +37,7 @@ export function channelGroups(
 
 /** Every view in sidebar order: fixed views, DMs, then channels. Muted channels come last in their group. */
 export function viewOrder(session: Session | undefined): ViewKey[] {
-  const order: ViewKey[] = ['inbox', 'recent', 'mentions', 'starred', 'dm']
+  const order: ViewKey[] = [...FIXED_VIEWS, 'dm']
   for (const g of channelGroups(session?.subscriptions, session?.folders)) {
     const sorted = [...g.subs].sort((a, b) => Number(a.is_muted) - Number(b.is_muted))
     for (const s of sorted) order.push(streamView(s.stream_id))

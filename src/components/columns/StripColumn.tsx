@@ -19,7 +19,7 @@ import {
   setCollapsed,
   unpinColumn,
 } from '@/state/actions'
-import { dmConvKey, narrowKey, topicConvKey } from '@/state/narrow'
+import { dmConvKey, narrowKey, topicConvKey, topicKey } from '@/state/narrow'
 import type { StripEntry } from '@/state/strip'
 import { canEdit, isOwn } from '@/state/message-ops'
 import { useApp, type Account } from '@/state/store'
@@ -125,7 +125,9 @@ function ExpandedColumn(props: Props & { dragProps: DragProps; setHandleRef: (el
   const messages = useApp((s) => s.sessions[accountId]?.messages)
   const users = useApp((s) => s.sessions[accountId]?.users)
   const policy = useApp((s) =>
-    spec.kind === 'stream' ? (s.sessions[accountId]?.userTopics[spec.streamId]?.[entry.key] ?? 0) : 0,
+    spec.kind === 'stream' && spec.topic !== undefined
+      ? s.sessions[accountId]?.userTopics[spec.streamId]?.[topicKey(spec.topic)] ?? 0
+      : 0,
   )
 
   // The selected messages, while this column has the selection.
@@ -186,7 +188,11 @@ function ExpandedColumn(props: Props & { dragProps: DragProps; setHandleRef: (el
 
   // The other person of a one-to-one DM, for the presence dot.
   const dmPartner = spec.kind === 'dm' && spec.userIds.length === 1 ? spec.userIds[0] : undefined
-  const channelName = useApp((s) => (entry.streamId === undefined ? undefined : s.sessions[accountId]?.subscriptions[entry.streamId]?.name))
+  const channelName = useApp((s) => {
+    if (entry.streamId === undefined) return undefined
+    const session = s.sessions[accountId]
+    return session?.subscriptions[entry.streamId]?.name ?? session?.otherStreams[entry.streamId]?.name
+  })
   const openConversation = useCallback(
     (convKey: string) => {
       revealColumn(accountId, convKey)

@@ -1,6 +1,6 @@
 import { parseNarrowKey } from '@/state/narrow'
 import { viewEntries } from '@/state/strip'
-import { emptyPrefs, useApp } from '@/state/store'
+import { useApp } from '@/state/store'
 import type { Target } from './types'
 
 // Elements mark what they represent with `data-ctx` and its id attributes:
@@ -30,7 +30,7 @@ export function targetOf(el: HTMLElement): Target | null {
     case 'column': {
       const view = state.activeView[accountId]
       if (!view) return null
-      const prefs = state.columnPrefs[accountId]?.[view] ?? emptyPrefs()
+      const prefs = state.columnPrefs[accountId]
       const entry = viewEntries(session, view, prefs).find((e) => e.key === d.columnKey)
       return entry ? { kind: 'column', accountId, entry } : null
     }

@@ -1,4 +1,4 @@
-import { AtSign, Clock, Hash, Inbox, Lock, MessagesSquare, Search, Star, type LucideIcon } from 'lucide-react'
+import { AtSign, Clock, Hash, Inbox, Lock, MessagesSquare, Pin, Search, Star, type LucideIcon } from 'lucide-react'
 import { viewStreamId, type Session, type ViewKey } from '@/state/store'
 
 export type ViewMeta = { title: string; icon: LucideIcon; color?: string }
@@ -15,6 +15,8 @@ export function viewMeta(view: ViewKey, session: Session | undefined): ViewMeta 
       return { title: 'Direct messages', icon: MessagesSquare }
     case 'inbox':
       return { title: 'Inbox', icon: Inbox }
+    case 'pinned-topics':
+      return { title: 'Pinned Topics', icon: Pin }
     case 'recent':
       return { title: 'Recent conversations', icon: Clock }
     case 'mentions':
@@ -24,6 +26,3 @@ export function viewMeta(view: ViewKey, session: Session | undefined): ViewMeta 
   }
   return { title: `Search: ${view.slice('search:'.length)}`, icon: Search }
 }
-
-/** The views at the top of the sidebar, in order. */
-export const FIXED_VIEWS: ViewKey[] = ['inbox', 'recent', 'mentions', 'starred']

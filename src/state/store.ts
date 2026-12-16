@@ -38,17 +38,21 @@ export type Account = {
 /**
  * What the main panel shows: the topics of one channel (`stream:<id>`), the
  * direct message conversations (`dm`), conversations across channels
- * (`inbox`, `recent`), or a message feed (`mentions`, `starred`,
+ * (`inbox`, `pinned-topics`, `recent`), or a message feed (`mentions`, `starred`,
  * `search:<query>`) with the conversations opened from it.
  */
-export type ViewKey = `stream:${number}` | 'dm' | 'inbox' | 'recent' | 'mentions' | 'starred' | `search:${string}`
+export type ViewKey = `stream:${number}` | 'dm' | 'inbox' | 'pinned-topics' | 'recent' | 'mentions' | 'starred' | `search:${string}`
+
+/** Fixed views in sidebar order. */
+export const FIXED_VIEWS: ViewKey[] = ['inbox', 'pinned-topics', 'recent', 'mentions', 'starred']
 
 /** Views that show a feed column first. */
 export const isFeedView = (view: ViewKey): view is 'mentions' | 'starred' | `search:${string}` =>
   view === 'mentions' || view === 'starred' || view.startsWith('search:')
 
 /** Views whose columns come from several channels. */
-export const isCrossView = (view: ViewKey) => view === 'inbox' || view === 'recent' || isFeedView(view)
+export const isCrossView = (view: ViewKey) =>
+  view === 'inbox' || view === 'pinned-topics' || view === 'recent' || isFeedView(view)
 
 export const streamView = (streamId: number): ViewKey => `stream:${streamId}`
 export const viewStreamId = (view: ViewKey | null | undefined): number | null =>
@@ -59,7 +63,7 @@ export const viewStreamId = (view: ViewKey | null | undefined): number | null =>
  * Lists hold column keys: topic keys or DM keys.
  */
 export type ColumnPrefs = {
-  /** Pinned columns, in the user's order. They come first in the strip. */
+  /** Pinned columns in the user's order. In Pinned Topics, this only stores order. */
   pinned: string[]
   /** Columns that never show. */
   hidden: string[]
@@ -68,6 +72,8 @@ export type ColumnPrefs = {
   /** Columns that show as a narrow vertical tab. */
   collapsed: string[]
 }
+
+export type ViewPrefs = Partial<Record<ViewKey, ColumnPrefs>>
 
 export type Topic = { name: string; maxId: number }
 
@@ -205,7 +211,7 @@ export type AppState = {
   /** Selected view, by account id. */
   activeView: Record<string, ViewKey | null>
   /** Column arrangement, by account id, then by view. */
-  columnPrefs: Record<string, Partial<Record<ViewKey, ColumnPrefs>>>
+  columnPrefs: Record<string, ViewPrefs>
   /** Size of text and spacing, as a factor of the default (see text-scale.ts). */
   textScale: number
   /**

@@ -17,10 +17,9 @@ import {
   switchAccount,
 } from '@/state/actions'
 import { nextUnreadDm, nextUnreadTopic } from '@/state/next-unread'
-import { viewEntries } from '@/state/strip'
+import { computeStrip, viewEntries } from '@/state/strip'
 import {
   effectiveLayout,
-  emptyPrefs,
   setApp,
   streamView,
   useApp,
@@ -172,7 +171,7 @@ function focusedColumnTarget(accountId: string, state: AppState): TargetOf<'colu
   const view = state.activeView[accountId]
   const key = state.focusedColumn[accountId]
   if (!view || !key) return null
-  const prefs = state.columnPrefs[accountId]?.[view] ?? emptyPrefs()
+  const prefs = state.columnPrefs[accountId]
   const entry = viewEntries(state.sessions[accountId], view, prefs).find((e) => e.key === key)
   return entry ? { kind: 'column', accountId, entry } : null
 }
@@ -210,11 +209,15 @@ function moveFocusedColumn(accountId: string, delta: number): void {
   const key = state.focusedColumn[accountId]
   const view = state.activeView[accountId]
   if (!key || !view) return
-  const pinned = state.columnPrefs[accountId]?.[view]?.pinned ?? []
+  const prefs = state.columnPrefs[accountId]
+  const pinned =
+    view === 'pinned-topics'
+      ? computeStrip(state.sessions[accountId], view, prefs).map((entry) => entry.key)
+      : prefs?.[view]?.pinned ?? []
   const from = pinned.indexOf(key)
 
   if (from < 0) {
-    if (delta < 0) pinColumn(accountId, key)
+    if (delta < 0 && view !== 'pinned-topics') pinColumn(accountId, key)
   } else {
     const to = from + delta
     if (to < 0 || to >= pinned.length) return

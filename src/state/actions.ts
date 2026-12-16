@@ -5,7 +5,8 @@ import { notifyForMessage } from '@/lib/notifications'
 import { clickForMessage } from '@/lib/sounds'
 import { applyEvent, mergePresence, noteTopicName, pruneTyping, removeEcho, sessionFromSnapshot } from './events'
 import { applyLocally, readFlagEvent } from './optimistic'
-import { dmKey, matchesNarrow, mergeIds, narrowKey, type NarrowSpec, toApiNarrow, topicKey } from './narrow'
+import { dmKey, matchesNarrow, mergeIds, narrowKey, parseConvKey, type NarrowSpec, toApiNarrow, topicKey } from './narrow'
+import { topicPinKey } from './strip'
 import { loadPersisted, secrets, startPersisting } from './persist'
 import { applyStartRoute, startRouteSync } from '@/lib/route'
 import {
@@ -719,11 +720,28 @@ export function pinColumn(accountId: string, key: string, index?: number): void 
   })
 }
 
+/** Removes a pin and keeps the column open in its source view. */
+function removePin(prefs: ColumnPrefs, key: string): void {
+  prefs.pinned = without(prefs.pinned, key)
+  if (!prefs.pulled.includes(key)) prefs.pulled.push(key)
+}
+
 export function unpinColumn(accountId: string, key: string): void {
-  updatePrefs(accountId, (p) => {
+  updatePrefs(accountId, (p, s) => {
+    if (s.activeView[accountId] !== 'pinned-topics') {
+      removePin(p, key)
+      return
+    }
+
+    const topic = parseConvKey(key)
+    if (!topic || !('streamId' in topic)) return
+    for (const [view, source] of Object.entries(s.columnPrefs[accountId])) {
+      const sourceKey = topicPinKey(view as ViewKey, topic.streamId, topic.topicKey)
+      if (sourceKey !== null && source?.pinned.includes(sourceKey)) removePin(source, sourceKey)
+    }
     p.pinned = without(p.pinned, key)
-    // An older column stays in the strip after it loses its pin.
-    if (!p.pulled.includes(key)) p.pulled.push(key)
+    p.collapsed = without(p.collapsed, key)
+    if (s.focusedColumn[accountId] === key) s.focusedColumn[accountId] = null
   })
 }
 
@@ -755,7 +773,7 @@ export function revealColumn(accountId: string, key: string): void {
   updatePrefs(accountId, (p, s) => {
     p.hidden = without(p.hidden, key)
     p.collapsed = without(p.collapsed, key)
-    if (!p.pinned.includes(key) && !p.pulled.includes(key)) p.pulled.push(key)
+    if (s.activeView[accountId] !== 'pinned-topics' && !p.pinned.includes(key) && !p.pulled.includes(key)) p.pulled.push(key)
     s.focusedColumn[accountId] = key
   })
 }

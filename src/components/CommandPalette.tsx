@@ -15,11 +15,11 @@ import {
 } from '@/components/ui/command'
 import { focusColumnComposer } from '@/lib/column-focus'
 import { matchDms, matchPeople, matchTopics } from '@/lib/palette-search'
-import { FIXED_VIEWS, viewMeta } from '@/lib/view-meta'
+import { viewMeta } from '@/lib/view-meta'
 import { UserAvatar } from '@/components/shell/Identity'
 import { openPanel } from '@/components/panels/panel-store'
 import { openDm, revealColumn, selectView } from '@/state/actions'
-import { dmUnread, setApp, streamUnread, streamView, useApp, useSession, type Account, type ViewKey } from '@/state/store'
+import { FIXED_VIEWS, dmUnread, setApp, streamUnread, streamView, useApp, useSession, type Account, type ViewKey } from '@/state/store'
 
 /**
  * ⌘K: a message search for the typed text, the actions of the focused
