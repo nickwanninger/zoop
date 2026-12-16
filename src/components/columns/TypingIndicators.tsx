@@ -10,7 +10,7 @@ type Props = {
   className?: string
 }
 
-/** Reserves one row below the messages, with horizontal scrolling for more people. */
+/** Shows one row over the messages, with horizontal scrolling for more people. */
 export function TypingIndicators({ accountId, convKey, realmUrl, className }: Props) {
   const typers = useApp((s) => s.sessions[accountId]?.typing[convKey])
   const users = useApp((s) => s.sessions[accountId]?.users)
@@ -26,11 +26,11 @@ export function TypingIndicators({ accountId, convKey, realmUrl, className }: Pr
       }
     })
   return (
-    <div className={cn('h-7 shrink-0 px-3', className)}>
+    <div className={cn('h-full px-3', className)}>
       <div
         role={rows.length ? 'region' : undefined}
         aria-label={rows.length ? 'Typing indicators' : undefined}
-        className="flex h-full items-start gap-3 overflow-x-auto overflow-y-hidden"
+        className="pointer-events-auto flex h-full w-fit max-w-full items-start gap-2 overflow-x-auto overflow-y-hidden"
       >
         {rows.map(({ id, name, avatar, paused }) => (
           <div
@@ -40,7 +40,7 @@ export function TypingIndicators({ accountId, convKey, realmUrl, className }: Pr
             tabIndex={0}
             onFocus={(event) => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
             title={name}
-            className="group/typer flex h-5 shrink-0 items-center gap-1.5 text-xs text-muted-foreground focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+            className="group/typer flex h-5 shrink-0 items-center gap-1 rounded-md border bg-[color-mix(in_srgb,var(--input)_50%,var(--background))] pl-0.5 pr-1 text-xs text-muted-foreground focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring"
           >
             <span aria-hidden>
               <UserAvatar src={avatar} name={name} className="size-4 rounded-[4px] text-[0.5rem]" />
@@ -49,7 +49,7 @@ export function TypingIndicators({ accountId, convKey, realmUrl, className }: Pr
               <TypingDotStream paused={paused} />
               <span
                 aria-hidden
-                className="absolute inset-0 hidden truncate leading-5 group-hover/typer:block group-focus/typer:block"
+                className="absolute inset-x-0 top-1/2 hidden -translate-y-1/2 truncate leading-none group-hover/typer:block group-focus/typer:block"
               >
                 {name}
               </span>

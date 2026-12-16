@@ -292,18 +292,17 @@ function ExpandedColumn(props: Props & { dragProps: DragProps; setHandleRef: (el
         users={users ?? EMPTY}
         onLoadOlder={onLoadOlder}
         contentClassName={props.focusLayout ? FOCUS_PADDING : undefined}
+        typingIndicators={convKey ? (
+          <TypingIndicators
+            key={`${accountId}:${convKey}`}
+            accountId={accountId}
+            convKey={convKey}
+            realmUrl={account.realmUrl}
+            className={props.focusLayout ? FOCUS_PADDING : undefined}
+          />
+        ) : undefined}
         feed={isFeed ? { highlight: spec.kind === 'feed' && spec.feed.startsWith('search:'), onOpen: openConversation } : undefined}
       />
-
-      {!!convKey && (
-        <TypingIndicators
-          key={`${accountId}:${convKey}`}
-          accountId={accountId}
-          convKey={convKey}
-          realmUrl={account.realmUrl}
-          className={props.focusLayout ? FOCUS_PADDING : undefined}
-        />
-      )}
       {selected && (
         <SelectionBar
           accountId={accountId}

@@ -310,6 +310,10 @@ body {
   }
 }
 
+.message-list-fade {
+  mask-image: linear-gradient(to bottom, black calc(100% - var(--typing-row-height)), transparent);
+}
+
 /* A message that arrives while its conversation is open slides up and
    fades in. Transform and opacity do not change the layout, so the
    message list keeps its scroll position. */

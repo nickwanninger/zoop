@@ -1,5 +1,5 @@
 import { ArrowDown, Loader2, MoreHorizontal, Quote, SmilePlus, Star } from 'lucide-react'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { UserAvatar } from '@/components/shell/Identity'
 import { StatusEmoji } from '@/components/shell/Presence'
 import { formatDay, formatTime, sameDay } from '@/lib/format'
@@ -55,10 +55,12 @@ type Props = {
   feed?: { highlight: boolean; onOpen: (convKey: string) => void }
   /** Classes for the content box, such as side padding that centers it. */
   contentClassName?: string
+  /** Typing row above the composer, over the faded messages. */
+  typingIndicators?: ReactNode
 }
 
 export function MessageList(props: Props) {
-  const { narrow, messages, users, realmUrl, onLoadOlder, selfId } = props
+  const { narrow, messages, users, realmUrl, onLoadOlder, selfId, typingIndicators } = props
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const bubbles = useApp((s) => s.messageDensity === 'bubbles')
@@ -230,7 +232,7 @@ export function MessageList(props: Props) {
   }, [narrow, onLoadOlder])
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className={cn('relative flex min-h-0 flex-1 flex-col', typingIndicators && '[--typing-row-height:1.75rem]')}>
       <div
         ref={scrollRef}
         onScroll={onScroll}
@@ -245,9 +247,16 @@ export function MessageList(props: Props) {
         // Shift-click selects messages, not text.
         onMouseDown={(e) => selecting && e.shiftKey && e.preventDefault()}
         onClick={(e) => openImageFromClick(e, props.accountId, realmUrl) || openZulipTarget(e, props.accountId, realmUrl) || openExternalLink(e)}
-        className={cn('min-h-0 flex-1 overflow-x-hidden overflow-y-auto', selecting && 'cursor-default select-none')}
+        className={cn(
+          'min-h-0 flex-1 overflow-x-hidden overflow-y-auto',
+          typingIndicators && 'message-list-fade',
+          selecting && 'cursor-default select-none',
+        )}
       >
-        <div ref={contentRef} className={cn('flex flex-col pb-5', props.contentClassName)}>
+        <div
+          ref={contentRef}
+          className={cn('flex flex-col pb-[calc(1.25rem_+_var(--typing-row-height,0px))]', props.contentClassName)}
+        >
           {narrow?.foundOldest && items.length > 0 && (
             <div className="px-4 pt-6 pb-2 text-center text-xs text-muted-foreground">Start of conversation</div>
           )}
@@ -294,13 +303,18 @@ export function MessageList(props: Props) {
         </div>
       </div>
 
+      {typingIndicators && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[var(--typing-row-height)]">
+          {typingIndicators}
+        </div>
+      )}
       {(away || newCount > 0) && (
         <button
           onClick={toBottom}
           aria-label="Scroll to the newest message"
           title="Scroll to the newest message"
           className={cn(
-            'absolute bottom-3 left-1/2 flex h-8 -translate-x-1/2 items-center justify-center gap-1.5 rounded-full border bg-popover text-xs font-medium text-muted-foreground shadow-lg duration-200 animate-in fade-in-0 slide-in-from-bottom-3 hover:bg-accent hover:text-foreground',
+            'absolute bottom-[calc(0.75rem_+_var(--typing-row-height,0px))] left-1/2 flex h-8 -translate-x-1/2 items-center justify-center gap-1.5 rounded-full border bg-popover text-xs font-medium text-muted-foreground shadow-lg duration-200 animate-in fade-in-0 slide-in-from-bottom-3 hover:bg-accent hover:text-foreground',
             newCount > 0 ? 'px-3 text-foreground' : 'w-8',
           )}
         >
