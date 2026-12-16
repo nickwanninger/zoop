@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
-import { actionsFor, labelFor, runAction } from '@/actions/registry'
+import { actionsFor, labelFor, runAction, shortcutFor } from '@/actions/registry'
 import { targetsAt } from '@/actions/resolve'
 import type { Action, Target } from '@/actions/types'
 import {
@@ -170,6 +170,7 @@ function TargetSection({ section: { target, rows }, first, quick }: { section: S
       {title && <DropdownMenuLabel className="truncate text-xs font-normal text-muted-foreground">{title}</DropdownMenuLabel>}
       {rows.map(({ action: a, key }) => {
         const Icon = a.icon
+        const shortcut = shortcutFor(a)
         return (
           <DropdownMenuItem
             key={a.id}
@@ -178,9 +179,9 @@ function TargetSection({ section: { target, rows }, first, quick }: { section: S
           >
             {Icon && <Icon />}
             {labelFor(a, target)}
-            {(a.shortcut || key) && (
+            {(shortcut || key) && (
               <DropdownMenuShortcut className="flex items-center gap-1.5 tracking-normal">
-                {a.shortcut}
+                {shortcut}
                 {key && <Kbd className="uppercase">{key}</Kbd>}
               </DropdownMenuShortcut>
             )}

@@ -1,6 +1,6 @@
 import { Hash, LayoutList, LineSquiggle, Lock, MessagesSquare, Search, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { actionsFor, labelFor, runAction } from '@/actions/registry'
+import { actionsFor, labelFor, runAction, shortcutFor } from '@/actions/registry'
 import { targetOf } from '@/actions/resolve'
 import type { Target } from '@/actions/types'
 import {
@@ -115,7 +115,7 @@ export function CommandPalette({ account }: { account: Account }) {
                   >
                     {Icon && <Icon />}
                     {label}
-                    {a.shortcut && <CommandShortcut>{a.shortcut}</CommandShortcut>}
+                    {shortcutFor(a) && <CommandShortcut>{shortcutFor(a)}</CommandShortcut>}
                   </CommandItem>
                 )
               })}

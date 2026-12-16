@@ -1,3 +1,4 @@
+import type { Chord, CommandId, KeybindProfile } from '@/lib/keybinds'
 import { platform } from '@/platform'
 import { emptyPrefs, streamView, useApp, type Account, type ColumnPrefs, type Draft, type MessageDensity, type SoundSetting, type ThemeSetting, type ViewKey } from './store'
 
@@ -15,6 +16,8 @@ type Persisted = {
   drafts?: Record<string, Record<string, Draft>>
   textScale?: number
   messageDensity?: MessageDensity
+  keybindProfile?: KeybindProfile
+  keybindOverrides?: Partial<Record<CommandId, Chord[]>>
   theme?: ThemeSetting
   quickReactions?: string[]
   messageSounds?: SoundSetting
@@ -95,6 +98,8 @@ export function startPersisting(): () => void {
       drafts: s.drafts,
       textScale: s.textScale,
       messageDensity: s.messageDensity,
+      keybindProfile: s.keybindProfile,
+      keybindOverrides: s.keybindOverrides,
       theme: s.theme,
       quickReactions: s.quickReactions,
       messageSounds: s.messageSounds,

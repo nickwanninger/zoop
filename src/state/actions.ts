@@ -76,6 +76,8 @@ export async function boot(): Promise<void> {
     s.drafts = saved.drafts ?? {}
     s.textScale = saved.textScale ?? 1
     s.messageDensity = saved.messageDensity ?? 'default'
+    s.keybindProfile = saved.keybindProfile ?? 'zoop'
+    s.keybindOverrides = saved.keybindOverrides ?? {}
     s.theme = saved.theme ?? 'system'
     s.quickReactions = saved.quickReactions ?? DEFAULT_QUICK_REACTIONS
     s.messageSounds = SOUND_SETTINGS.includes(saved.messageSounds as SoundSetting) ? (saved.messageSounds as SoundSetting) : 'view'

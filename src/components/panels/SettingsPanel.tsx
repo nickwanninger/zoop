@@ -1,4 +1,4 @@
-import { Bell, Keyboard, LogOut, Palette, Plus, Users } from 'lucide-react'
+import { Bell, Keyboard, LogOut, Palette, Plus, RotateCcw, Users, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { RealmIcon } from '@/components/shell/Identity'
@@ -7,7 +7,19 @@ import { Kbd } from '@/components/ui/kbd'
 import { ui } from '@/components/dialogs/ui'
 import { useEmojiTable } from '@/hooks/useEmoji'
 import { Switch } from '@/components/ui/switch'
-import { SHORTCUTS } from '@/lib/shortcuts'
+import {
+  chordOf,
+  chordsFor,
+  COMMANDS,
+  formatChord,
+  PROFILES,
+  resetChords,
+  setChords,
+  setKeybindProfile,
+  setRecordingKeybind,
+  type CommandId,
+  type KeybindProfile,
+} from '@/lib/keybinds'
 import { TEXT_SCALES } from '@/lib/text-scale'
 import { cn } from '@/lib/utils'
 import { clientFor, setLayout, signOut } from '@/state/actions'
@@ -335,15 +347,115 @@ function AppearanceSettings() {
 
 // --- Shortcuts ---------------------------------------------------------------------
 
+/** Keys that the composer handles itself. They cannot be changed. */
+const COMPOSER_KEYS: { keys: string; action: string }[] = [
+  { keys: 'Enter', action: 'Send the message' },
+  { keys: '⇧ Enter', action: 'New line in the message' },
+  { keys: 'Esc', action: 'Leave the composer, close a menu or dialog' },
+]
+
+const GROUPS = [...new Set(COMMANDS.map((c) => c.group))]
+
 function ShortcutList() {
+  const profile = useApp((s) => s.keybindProfile)
+  const changed = useApp((s) => Object.keys(s.keybindOverrides).length > 0)
+  const [recording, setRecording] = useState<CommandId | null>(null)
+
+  // The next key press becomes a key of the command. Escape cancels.
+  useEffect(() => {
+    if (!recording) return
+    setRecordingKeybind(true)
+    function onKeyDown(e: KeyboardEvent) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.code === 'Escape' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) return setRecording(null)
+      const chord = chordOf(e)
+      if (!chord) return
+      const current = chordsFor(useApp.getState(), recording!)
+      const lost = setChords(recording!, [...current.filter((k) => k !== chord), chord])
+      if (lost.length) toast(`${formatChord(chord, true)} no longer runs “${lost.join('”, “')}”`)
+      setRecording(null)
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      setRecordingKeybind(false)
+    }
+  }, [recording])
+
   return (
-    <PanelSection title="Keyboard shortcuts">
-      {SHORTCUTS.map((s) => (
-        <PanelRow key={s.keys} label={s.action}>
-          <Kbd>{s.keys}</Kbd>
-        </PanelRow>
+    <>
+      <PanelSection title="Shortcut set" description="Start from one set, then change any key below. Your changes apply to either set.">
+        {(Object.keys(PROFILES) as KeybindProfile[]).map((p) => (
+          <PanelRow key={p} label={PROFILES[p].label} description={PROFILES[p].description}>
+            <input
+              type="radio"
+              name="keybind-profile"
+              checked={profile === p}
+              onChange={() => setKeybindProfile(p)}
+              className="size-4 accent-foreground"
+            />
+          </PanelRow>
+        ))}
+      </PanelSection>
+      {GROUPS.map((group) => (
+        <PanelSection key={group} title={group}>
+          {COMMANDS.filter((c) => c.group === group).map((c) => (
+            <ShortcutRow
+              key={c.id}
+              id={c.id}
+              label={c.label}
+              recording={recording === c.id}
+              onRecord={() => setRecording(recording === c.id ? null : c.id)}
+            />
+          ))}
+        </PanelSection>
       ))}
-    </PanelSection>
+      <PanelSection title="In the composer">
+        {COMPOSER_KEYS.map((s) => (
+          <PanelRow key={s.keys} label={s.action}>
+            <Kbd>{s.keys}</Kbd>
+          </PanelRow>
+        ))}
+      </PanelSection>
+      {changed && (
+        <Button variant="outline" size="sm" onClick={() => resetChords()}>
+          <RotateCcw />
+          Reset all shortcuts to the {PROFILES[profile].label} set
+        </Button>
+      )}
+    </>
+  )
+}
+
+function ShortcutRow(props: { id: CommandId; label: string; recording: boolean; onRecord: () => void }) {
+  const chords = useApp((s) => chordsFor(s, props.id))
+  const changed = useApp((s) => props.id in s.keybindOverrides)
+  return (
+    <PanelRow label={props.label}>
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        {chords.map((chord) => (
+          <span key={chord} className="group/chord relative">
+            <Kbd>{formatChord(chord, true)}</Kbd>
+            <button
+              aria-label={`Remove ${formatChord(chord, true)}`}
+              onClick={() => setChords(props.id, chords.filter((k) => k !== chord))}
+              className="absolute -top-1.5 -right-1.5 hidden size-3.5 items-center justify-center rounded-full bg-foreground text-background group-hover/chord:flex"
+            >
+              <X className="size-2.5" />
+            </button>
+          </span>
+        ))}
+        <Button variant={props.recording ? 'secondary' : 'ghost'} size="xs" onClick={props.onRecord}>
+          {props.recording ? 'Press a key…' : chords.length ? <Plus /> : 'Add key'}
+        </Button>
+        {changed && (
+          <Button variant="ghost" size="icon-xs" aria-label="Reset to the set's keys" onClick={() => resetChords(props.id)}>
+            <RotateCcw />
+          </Button>
+        )}
+      </div>
+    </PanelRow>
   )
 }
 

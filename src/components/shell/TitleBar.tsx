@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { isMac, modKey } from '@/lib/platform'
+import { useKeybindHint } from '@/lib/keybinds'
+import { isMac } from '@/lib/platform'
 import { openDrawer, useIsMobile } from '@/lib/mobile'
 import { platform } from '@/platform'
 import { setApp, useApp } from '@/state/store'
@@ -33,6 +34,7 @@ export function TitleBar({ children }: { children?: ReactNode }) {
 /** Shows or hides the left sidebar. In the mobile layout, opens it as a drawer. */
 export function SidebarToggle() {
   const open = useApp((s) => s.leftSidebarOpen)
+  const hint = useKeybindHint('sidebar.left')
   const mobile = useIsMobile()
   if (mobile) {
     return (
@@ -44,7 +46,7 @@ export function SidebarToggle() {
   return (
     <ChromeButton
       label="Toggle sidebar"
-      shortcut={`${modKey}\\`}
+      shortcut={hint}
       active={open}
       onClick={() => setApp((s) => void (s.leftSidebarOpen = !s.leftSidebarOpen))}
     >
@@ -56,6 +58,7 @@ export function SidebarToggle() {
 /** Shows or hides the people list. In the mobile layout, opens it as a drawer. */
 export function PeopleToggle() {
   const open = useApp((s) => s.rightSidebarOpen)
+  const hint = useKeybindHint('sidebar.right')
   const mobile = useIsMobile()
   if (mobile) {
     return (
@@ -67,7 +70,7 @@ export function PeopleToggle() {
   return (
     <ChromeButton
       label="Toggle people"
-      shortcut={`${modKey}⇧\\`}
+      shortcut={hint}
       active={open}
       onClick={() => setApp((s) => void (s.rightSidebarOpen = !s.rightSidebarOpen))}
     >

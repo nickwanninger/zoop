@@ -1,97 +1,197 @@
 import { useEffect } from 'react'
+import { toast } from 'sonner'
+import { actionsFor, runAction } from '@/actions/registry'
+import type { TargetOf } from '@/actions/types'
 import { openPanel } from '@/components/panels/panel-store'
-import { focusColumnComposer, getDisplayedOrder } from '@/lib/column-focus'
-import { hasMod } from '@/lib/platform'
+import { focusColumnComposer, getDisplayedOrder, scrollColumnIntoView, typingTarget } from '@/lib/column-focus'
+import { chordOf, commandFor, isBareChord, isRecordingKeybind, keysTakenElsewhere, type CommandId } from '@/lib/keybinds'
 import {
   focusColumn,
   moveViewSelection,
   pinColumn,
+  revealColumn,
+  selectView,
   setCollapsed,
+  setDraftOpen,
   setPinnedOrder,
   switchAccount,
 } from '@/state/actions'
-import { effectiveLayout, setApp, useApp } from '@/state/store'
+import { nextUnreadDm, nextUnreadTopic } from '@/state/next-unread'
+import { viewEntries } from '@/state/strip'
+import {
+  effectiveLayout,
+  emptyPrefs,
+  setApp,
+  streamView,
+  useApp,
+  viewStreamId,
+  type AppState,
+  type ViewKey,
+} from '@/state/store'
 import { viewOrder } from '@/state/subscriptions'
 
 /**
- * App-wide shortcuts:
- * - Mod+←/→        focus the previous or next column
- * - Mod+Shift+←/→  move the focused column (pins it if it is not pinned)
- * - Mod+.          collapse the focused column
- * - Mod+Alt+↑/↓    previous or next channel (Direct messages come first)
- * - Mod+K, Mod+F   command palette: search, actions, go to a view
- * - Mod+1…9        switch organization
- * - Mod+,          settings
- * - Mod+\          toggle the left sidebar
- * - Mod+Shift+\    toggle the right sidebar
+ * Runs the command bound to each key press (see src/lib/keybinds.ts for the
+ * commands and their keys). A command returns false when it does not apply
+ * right now; the key then keeps its usual meaning.
  */
 export function useKeybinds(): void {
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (!hasMod(e)) return
+      if (e.isComposing || isRecordingKeybind()) return
+      const chord = chordOf(e)
+      if (!chord) return
       const state = useApp.getState()
-      const accountId = state.activeAccountId
-
-      if (e.altKey) {
-        if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && accountId) {
-          e.preventDefault()
-          moveViewSelection(accountId, viewOrder(state.sessions[accountId]), e.key === 'ArrowUp' ? -1 : 1)
-        }
-        return
-      }
-
-      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && accountId) {
-        e.preventDefault()
-        const delta = e.key === 'ArrowLeft' ? -1 : 1
-        if (e.shiftKey) moveFocusedColumn(accountId, delta)
-        else moveColumnFocus(accountId, delta)
-        return
-      }
-
-      if (e.code === 'Period' && !e.shiftKey && accountId && effectiveLayout(state, accountId) === 'columns') {
-        const key = state.focusedColumn[accountId]
-        if (key && getDisplayedOrder().includes(key)) {
-          e.preventDefault()
-          moveColumnFocus(accountId, 1)
-          setCollapsed(accountId, key, true)
-        }
-        return
-      }
-
-      if ((e.code === 'KeyK' || e.code === 'KeyF') && !e.shiftKey) {
-        e.preventDefault()
-        setApp((s) => void (s.paletteOpen = !s.paletteOpen))
-        return
-      }
-
-      if (e.code === 'Comma' && !e.shiftKey) {
-        e.preventDefault()
-        openPanel({ kind: 'settings', section: 'notifications' })
-        return
-      }
-
-      if (e.code === 'Backslash') {
-        e.preventDefault()
-        setApp((s) => {
-          if (e.shiftKey) s.rightSidebarOpen = !s.rightSidebarOpen
-          else s.leftSidebarOpen = !s.leftSidebarOpen
-        })
-        return
-      }
-
-      if (/^Digit[1-9]$/.test(e.code) && !e.shiftKey) {
-        const account = state.accounts[Number(e.code.slice(5)) - 1]
-        if (account) {
-          e.preventDefault()
-          switchAccount(account.id)
-        }
-      }
+      const id = commandFor(state, chord)
+      if (!id) return
+      // A key without a modifier types in a text field, and works a focused button or menu.
+      if (isBareChord(chord) && (keysTakenElsewhere() || (e.code === 'Enter' && pressable()))) return
+      if (COMMANDS[id](state)) e.preventDefault()
     }
 
     // Capture phase, so that text fields do not consume the shortcuts first.
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [])
+}
+
+const pressable = () => !!document.activeElement?.closest('button, a[href], [role="button"], [role="option"], summary')
+
+/** Runs `fn` with the active account, or returns false without one. */
+const withAccount =
+  (fn: (accountId: string, state: AppState) => boolean | void) =>
+  (state: AppState): boolean => {
+    const accountId = state.activeAccountId
+    return accountId ? fn(accountId, state) !== false : false
+  }
+
+const goTo = (view: ViewKey) => withAccount((accountId) => selectView(accountId, view))
+
+const COMMANDS: Record<CommandId, (state: AppState) => boolean> = {
+  palette: () => {
+    setApp((s) => void (s.paletteOpen = !s.paletteOpen))
+    return true
+  },
+  search: () => {
+    setApp((s) => void (s.paletteOpen = !s.paletteOpen))
+    return true
+  },
+  help: () => {
+    openPanel({ kind: 'settings', section: 'shortcuts' })
+    return true
+  },
+  settings: () => {
+    openPanel({ kind: 'settings', section: 'notifications' })
+    return true
+  },
+  'sidebar.left': () => {
+    setApp((s) => void (s.leftSidebarOpen = !s.leftSidebarOpen))
+    return true
+  },
+  'sidebar.right': () => {
+    setApp((s) => void (s.rightSidebarOpen = !s.rightSidebarOpen))
+    return true
+  },
+
+  'view.prev': withAccount((accountId, state) => moveViewSelection(accountId, viewOrder(state.sessions[accountId]), -1)),
+  'view.next': withAccount((accountId, state) => moveViewSelection(accountId, viewOrder(state.sessions[accountId]), 1)),
+  'go.inbox': goTo('inbox'),
+  'go.recent': goTo('recent'),
+  'go.mentions': goTo('mentions'),
+  'go.starred': goTo('starred'),
+  'go.dms': goTo('dm'),
+  'unread.next-topic': withAccount((accountId, state) => goToNextUnreadTopic(accountId, state, false)),
+  'unread.next-followed': withAccount((accountId, state) => goToNextUnreadTopic(accountId, state, true)),
+  'unread.next-dm': withAccount((accountId, state) => {
+    const session = state.sessions[accountId]
+    if (!session) return false
+    const current = state.activeView[accountId] === 'dm' ? (state.focusedColumn[accountId] ?? null) : null
+    const key = nextUnreadDm(session, current)
+    if (!key) return void toast('No unread direct messages')
+    goToColumn(accountId, 'dm', key)
+  }),
+
+  'column.prev': withAccount((accountId) => moveColumnFocus(accountId, -1)),
+  'column.next': withAccount((accountId) => moveColumnFocus(accountId, 1)),
+  'column.move-left': withAccount((accountId) => moveFocusedColumn(accountId, -1)),
+  'column.move-right': withAccount((accountId) => moveFocusedColumn(accountId, 1)),
+  'column.collapse': withAccount((accountId, state) => {
+    if (effectiveLayout(state, accountId) !== 'columns') return false
+    const key = state.focusedColumn[accountId]
+    if (!key || !getDisplayedOrder().includes(key)) return false
+    moveColumnFocus(accountId, 1)
+    setCollapsed(accountId, key, true)
+  }),
+  'column.mute': withAccount((accountId, state) => {
+    const target = focusedColumnTarget(accountId, state)
+    const action = target && actionsFor(target).find((a) => a.id === 'column.mute')
+    if (!target || !action) return false
+    void runAction(action, target)
+  }),
+
+  'compose.reply': withAccount((accountId, state) => {
+    const main = document.querySelector('main')
+    const key = main && typingTarget(state.focusedColumn[accountId] ?? null, main.getBoundingClientRect())
+    if (!key) return false
+    focusColumnComposer(key)
+  }),
+  'compose.new-topic': withAccount((accountId, state) => {
+    // In a view across channels, the focused conversation's channel.
+    const view = state.activeView[accountId]
+    const narrow = focusedColumnTarget(accountId, state)?.entry.narrow
+    const streamId = viewStreamId(view) ?? (narrow?.kind === 'stream' ? narrow.streamId : null)
+    if (streamId === null) return false
+    selectView(accountId, streamView(streamId))
+    setDraftOpen(accountId, true)
+  }),
+  'compose.new-dm': withAccount((accountId) => {
+    selectView(accountId, 'dm')
+    setDraftOpen(accountId, true)
+  }),
+
+  'org.1': (state) => switchToOrg(state, 1),
+  'org.2': (state) => switchToOrg(state, 2),
+  'org.3': (state) => switchToOrg(state, 3),
+  'org.4': (state) => switchToOrg(state, 4),
+  'org.5': (state) => switchToOrg(state, 5),
+  'org.6': (state) => switchToOrg(state, 6),
+  'org.7': (state) => switchToOrg(state, 7),
+  'org.8': (state) => switchToOrg(state, 8),
+  'org.9': (state) => switchToOrg(state, 9),
+}
+
+function switchToOrg(state: AppState, n: number): boolean {
+  const account = state.accounts[n - 1]
+  if (!account) return false
+  switchAccount(account.id)
+  return true
+}
+
+/** The focused column, as the target of column actions. */
+function focusedColumnTarget(accountId: string, state: AppState): TargetOf<'column'> | null {
+  const view = state.activeView[accountId]
+  const key = state.focusedColumn[accountId]
+  if (!view || !key) return null
+  const prefs = state.columnPrefs[accountId]?.[view] ?? emptyPrefs()
+  const entry = viewEntries(state.sessions[accountId], view, prefs).find((e) => e.key === key)
+  return entry ? { kind: 'column', accountId, entry } : null
+}
+
+/** Opens a conversation's column in a view and scrolls to it. The caret stays out, so that keys keep working. */
+function goToColumn(accountId: string, view: ViewKey, key: string): void {
+  selectView(accountId, view)
+  revealColumn(accountId, key)
+  // The column exists after the next render.
+  requestAnimationFrame(() => scrollColumnIntoView(key))
+}
+
+function goToNextUnreadTopic(accountId: string, state: AppState, followedOnly: boolean): void {
+  const session = state.sessions[accountId]
+  if (!session) return
+  const streamId = viewStreamId(state.activeView[accountId])
+  const next = nextUnreadTopic(session, { streamId, key: state.focusedColumn[accountId] ?? null }, followedOnly)
+  if (!next) return void toast(followedOnly ? 'No unread followed topics' : 'No unread topics')
+  goToColumn(accountId, streamView(next.streamId), next.key)
 }
 
 function moveColumnFocus(accountId: string, delta: number): void {

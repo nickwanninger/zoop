@@ -40,8 +40,13 @@ export function getDisplayedOrder(): string[] {
 export function focusColumnComposer(key: string): void {
   const n = nodes.get(key)
   if (!n) return
-  n.root.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
+  scrollColumnIntoView(key)
   if (!isMobileNow()) n.composer?.focus({ preventScroll: true })
+}
+
+/** Scrolls the column into view, leaving focus where it is. */
+export function scrollColumnIntoView(key: string): void {
+  nodes.get(key)?.root.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
 }
 
 /**

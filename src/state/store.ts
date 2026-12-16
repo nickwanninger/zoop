@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
+import type { Chord, CommandId, KeybindProfile } from '@/lib/keybinds'
 import { isMobileNow } from '@/lib/mobile'
 import type { QueueStatus } from '@/zulip/event-queue'
 import type {
@@ -212,6 +213,10 @@ export type AppState = {
    * messages. Bubbles: chat bubbles, the user's own on the right.
    */
   messageDensity: MessageDensity
+  /** The base set of keyboard shortcuts. */
+  keybindProfile: KeybindProfile
+  /** Custom shortcuts by command. An empty list removes all shortcuts for the command. */
+  keybindOverrides: Partial<Record<CommandId, Chord[]>>
   /** Light or dark colors (see theme.ts). */
   theme: ThemeSetting
   /** Emoji names for one-click reactions at the top of a message's menu. */
@@ -311,6 +316,8 @@ export const useApp = create<AppState>()(
     drafts: {},
     textScale: 1,
     messageDensity: 'default',
+    keybindProfile: 'zoop',
+    keybindOverrides: {},
     theme: 'system',
     quickReactions: DEFAULT_QUICK_REACTIONS,
     messageSounds: 'view',

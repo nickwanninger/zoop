@@ -31,6 +31,7 @@ import { ui } from '@/components/dialogs/ui'
 import { openPanel } from '@/components/panels/panel-store'
 import { focusColumnComposer } from '@/lib/column-focus'
 import { insertIntoComposer, quoteIntoComposer } from '@/lib/composer-registry'
+import { keybindHint } from '@/lib/keybinds'
 import {
   clientFor,
   focusColumn,
@@ -363,6 +364,7 @@ const columnActions = [
       return topicPolicy(session(t.accountId), st.streamId, topicKey(st.topic)) === 1 ? 'Unmute topic' : 'Mute topic'
     },
     icon: BellOff,
+    keybind: 'column.mute',
     when: (t) => streamTopic(t) !== null,
     run: (t) => {
       const st = streamTopic(t)!
@@ -383,7 +385,7 @@ const columnActions = [
     kind: 'column',
     label: (t) => (t.entry.collapsed ? 'Expand column' : 'Collapse column'),
     icon: ChevronsLeft,
-    shortcut: '⌘.',
+    keybind: 'column.collapse',
     // Focus layout shows one conversation: nothing to collapse or hide.
     when: (t) => t.entry.narrow.kind !== 'feed' && effectiveLayout(useApp.getState(), t.accountId) === 'columns',
     run: (t) => setCollapsed(t.accountId, t.entry.key, !t.entry.collapsed),
@@ -521,4 +523,9 @@ export function actionsFor(target: Target): Action[] {
 /** Plain label lookup for a target and action. */
 export function labelFor(a: Action, t: Target): string {
   return typeof a.label === 'function' ? (a.label as (t: Target) => string)(t) : a.label
+}
+
+/** The shortcut hint of an action, if it has a key. */
+export function shortcutFor(a: Action): string | undefined {
+  return a.shortcut ?? (a.keybind && keybindHint(a.keybind))
 }
