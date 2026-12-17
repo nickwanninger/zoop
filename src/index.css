@@ -280,7 +280,7 @@ html {
 
 /* Mobile layout (see src/lib/mobile.ts). Outside the layers, so that these
    rules win over the utility classes. */
-@media (max-width: 767px) {
+@media (max-width: 480px) {
   /* A larger root for phones, for reading and touch. */
   html {
     font-size: calc(17.5px * var(--text-scale, 1));

@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 
-/** Windows narrower than this get the mobile layout. */
-const MOBILE_QUERY = '(max-width: 767px)'
+/** The maximum viewport width for the mobile layout. */
+const MOBILE_QUERY = '(max-width: 480px)'
 const media = window.matchMedia(MOBILE_QUERY)
 
 /** True in the mobile layout: one conversation at a time, sidebars as drawers. */
